@@ -97,7 +97,7 @@ module ALU (
 
              // 1001 - NOT
              4'b1001: begin
-              alu_result = ~A;
+             alu_result = {16'b0, (~A)};
             end
 
              // 1010 - SLT (Signed)
