@@ -80,6 +80,9 @@ module ALU_tb_final;
         passed = 0;
         failed = 0;
 
+        $dumpfile("ALU_final.vcd");
+        $dumpvars(0, ALU_tb_final);
+
         $display("\n================================");
         $display("     FINAL ALU VERIFICATION");
         $display("================================\n");
