@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-module ALU_16bit_tb;
+module ALU_tb;
 
     reg [15:0] A, B;
     reg [3:0] alu_control;
@@ -11,10 +11,9 @@ module ALU_16bit_tb;
     wire [15:0] remainder;
     wire zero_flag, negative_flag, overflow_flag;
 
-    integer passed = 0;
-    integer failed = 0;
+    integer pass_count = 0;
+    integer fail_count = 0;
 
-    // DUT Instantiation
     ALU uut (
         .A(A),
         .B(B),
@@ -29,248 +28,205 @@ module ALU_16bit_tb;
         .overflow_flag(overflow_flag)
     );
 
-    // Test task
     task check_result;
-        input [3:0] op;
-        input [15:0] a, b;
-        input cin;
         input [31:0] expected_result;
-        input [15:0] expected_remainder;
         input expected_carry;
         input expected_borrow;
+        input [15:0] expected_remainder;
         input expected_overflow;
 
         begin
-            A = a;
-            B = b;
-            alu_control = op;
-            carry_in = cin;
-
             #10;
 
-            if (alu_result === expected_result &&
-                remainder === expected_remainder &&
+            if (
+                alu_result === expected_result &&
                 carry_out === expected_carry &&
                 borrow_out === expected_borrow &&
+                remainder === expected_remainder &&
                 overflow_flag === expected_overflow &&
                 zero_flag === (expected_result == 0) &&
-                negative_flag === expected_result[15]) begin
-
-                $display("PASS | OP=%b | A=%h | B=%h | RESULT=%h",
-                         op, a, b, alu_result);
-
-                passed = passed + 1;
+                negative_flag === expected_result[15]
+            ) begin
+                $display("PASS | A=%0d B=%0d Control=%b Result=%0d Remainder=%0d",
+                          A, B, alu_control, alu_result, remainder);
+                pass_count = pass_count + 1;
             end
             else begin
-
-                $display("FAIL | OP=%b | A=%h | B=%h", op, a, b);
-                $display("Expected Result=%h | Actual Result=%h",
-                         expected_result, alu_result);
-
-                $display("Expected Carry=%b | Actual Carry=%b",
-                         expected_carry, carry_out);
-
-                $display("Expected Borrow=%b | Actual Borrow=%b",
-                         expected_borrow, borrow_out);
-
-                $display("Expected Overflow=%b | Actual Overflow=%b",
-                         expected_overflow, overflow_flag);
-
-                $display("Expected Remainder=%h | Actual Remainder=%h",
-                         expected_remainder, remainder);
-
-                failed = failed + 1;
+                $display("FAIL | A=%0d B=%0d Control=%b",
+                         A, B, alu_control);
+                $display("Expected Result=%0d Carry=%b Borrow=%b Rem=%0d Overflow=%b",
+                         expected_result, expected_carry, expected_borrow,
+                         expected_remainder, expected_overflow);
+                $display("Actual   Result=%0d Carry=%b Borrow=%b Rem=%0d Overflow=%b",
+                         alu_result, carry_out, borrow_out,
+                         remainder, overflow_flag);
+                fail_count = fail_count + 1;
             end
         end
     endtask
 
-
     initial begin
 
-        $display("\n========== ALU TESTBENCH STARTED ==========\n");
-
-
         // ADD
-        $display("\n--- ADD ---");
+        $display("    ADD  \n                        ");
+        alu_control = 4'b0000; carry_in = 0;
+        A = 16'd100; B = 16'd20;
+        check_result(32'd120, 0, 0, 0, 0);
 
-        check_result(4'b0000, 16'd100, 16'd20, 0,
-                     32'd120, 0, 0, 0, 0);
+        A = 16'd65535; B = 16'd1;
+        check_result(32'd65536, 1, 0, 0, 0);
 
-        check_result(4'b0000, 16'hFFFF, 16'd1, 0,
-                     32'h10000, 0, 1, 0, 0);
-
-        check_result(4'b0000, 16'h7FFF, 16'd1, 0,
-                     32'h08000, 0, 0, 0, 1);
-
+        A = 16'd32767; B = 16'd1;
+        check_result(32'd32768, 0, 0, 0, 1);
 
         // ADDC
-        $display("\n--- ADDC ---");
+         $display("          \n    ADDC   \n                       ");
+        alu_control = 4'b0001; carry_in = 1;
+        A = 16'd100; B = 16'd20;
+        check_result(32'd121, 0, 0, 0, 0);
 
-        check_result(4'b0001, 16'd100, 16'd20, 1,
-                     32'd121, 0, 0, 0, 0);
+        A = 16'd65535; B = 16'd0;
+        check_result(32'd65536, 1, 0, 0, 0);
 
-        check_result(4'b0001, 16'hFFFF, 16'd0, 1,
-                     32'h10000, 0, 1, 0, 0);
-
-        check_result(4'b0001, 16'h7FFF, 16'd0, 1,
-                     32'h08000, 0, 0, 0, 1);
-
+        A = 16'd32767; B = 16'd0;
+        check_result(32'd32768, 0, 0, 0, 1);
 
         // SUB
-        $display("\n--- SUB ---");
+         $display("          \n    SUBB   \n                       ");
+        alu_control = 4'b0010; carry_in = 0;
+        A = 16'd100; B = 16'd20;
+        check_result(32'd80, 0, 0, 0, 0);
 
-        check_result(4'b0010, 16'd100, 16'd20, 0,
-                     32'd80, 0, 0, 0, 0);
+        A = 16'd20; B = 16'd100;
+        check_result(32'd65456, 0, 1, 0, 0);
 
-        check_result(4'b0010, 16'd20, 16'd100, 0,
-                     32'd65456, 0, 0, 1, 0);
-
-        check_result(4'b0010, 16'h8000, 16'd1, 0,
-                     32'h00007FFF, 0, 0, 0, 1);
-
+        A = 16'd32768; B = 16'd1;
+        check_result(32'd32767, 0, 0, 0, 1);
 
         // MUL
-        $display("\n--- MUL ---");
+         $display("          \n    MUL   \n                       ");
+        alu_control = 4'b0011;
+        A = 16'd100; B = 16'd20;
+        check_result(32'd2000, 0, 0, 0, 0);
 
-        check_result(4'b0011, 16'd100, 16'd20, 0,
-                     32'd2000, 0, 0, 0, 0);
+        A = 16'd255; B = 16'd255;
+        check_result(32'd65025, 0, 0, 0, 0);
 
-        check_result(4'b0011, 16'd255, 16'd255, 0,
-                     32'd65025, 0, 0, 0, 0);
-
-        check_result(4'b0011, 16'hFFFF, 16'd2, 0,
-                     32'd131070, 0, 0, 0, 0);
-
+        A = 16'd65535; B = 16'd2;
+        check_result(32'd131070, 0, 0, 0, 0);
 
         // DIV
-        $display("\n--- DIV ---");
+         $display("          \n    DIV   \n                       ");
+        alu_control = 4'b0101;
+        A = 16'd25; B = 16'd4;
+        check_result(32'd6, 0, 0, 16'd1, 0);
 
-        check_result(4'b0101, 16'd25, 16'd4, 0,
-                     32'd6, 16'd1, 0, 0, 0);
+        A = 16'd100; B = 16'd20;
+        check_result(32'd5, 0, 0, 16'd0, 0);
 
-        check_result(4'b0101, 16'd100, 16'd20, 0,
-                     32'd5, 16'd0, 0, 0, 0);
+        A = 16'd7; B = 16'd2;
+        check_result(32'd3, 0, 0, 16'd1, 0);
 
-        check_result(4'b0101, 16'd7, 16'd2, 0,
-                     32'd3, 16'd1, 0, 0, 0);
-
-        check_result(4'b0101, 16'd100, 16'd0, 0,
-                     32'd0, 16'd0, 0, 0, 0);
-
+        A = 16'd100; B = 16'd0;
+        check_result(32'd0, 0, 0, 16'd0, 0);
 
         // AND
-        $display("\n--- AND ---");
-
-        check_result(4'b0110, 16'hAAAA, 16'h0F0F, 0,
-                     32'h00000A0A, 0, 0, 0, 0);
-
+         $display("          \n    AND   \n                       ");
+        alu_control = 4'b0110;
+        A = 16'd43690; B = 16'd3855;
+        check_result(32'd2570, 0, 0, 0, 0);
 
         // OR
-        $display("\n--- OR ---");
-
-        check_result(4'b0111, 16'hAAAA, 16'h0F0F, 0,
-                     32'h0000AFAF, 0, 0, 0, 0);
-
+         $display("          \n    OR   \n                       ");
+        alu_control = 4'b0111;
+        A = 16'd43690; B = 16'd3855;
+        check_result(32'd44975, 0, 0, 0, 0);
 
         // XOR
-        $display("\n--- XOR ---");
-
-        check_result(4'b1000, 16'hAAAA, 16'h0F0F, 0,
-                     32'h0000A5A5, 0, 0, 0, 0);
-
+         $display("          \n    XOR   \n                       ");
+        alu_control = 4'b1000;
+        A = 16'd43690; B = 16'd3855;
+        check_result(32'd42405, 0, 0, 0, 0);
 
         // NOT
-        $display("\n--- NOT ---");
+         $display("          \n    NOT   \n                       ");
+        alu_control = 4'b1001;
+        A = 16'd255; B = 16'd0;
+        check_result(32'd65280, 0, 0, 0, 0);
 
-        check_result(4'b1001, 16'h00FF, 16'd0, 0,
-                     32'h0000FF00, 0, 0, 0, 0);
+        // SLT (Signed)
+         $display("          \n    SLT(SIGN)   \n                       ");
+        alu_control = 4'b1010;
+        A = 16'd65535; B = 16'd1;
+        check_result(32'd1, 0, 0, 0, 0);
 
+        A = 16'd10; B = 16'd20;
+        check_result(32'd1, 0, 0, 0, 0);
 
-        // SLT - Signed
-        $display("\n--- SLT ---");
+        A = 16'd20; B = 16'd10;
+        check_result(32'd0, 0, 0, 0, 0);
 
-        check_result(4'b1010, 16'hFFFF, 16'd1, 0,
-                     32'd1, 0, 0, 0, 0);
+        // SLTU (Unsigned)
+         $display("          \n    SLT(UNSIGN)   \n                       ");
+        alu_control = 4'b1011;
+        A = 16'd65535; B = 16'd1;
+        check_result(32'd0, 0, 0, 0, 0);
 
-        check_result(4'b1010, 16'd10, 16'd20, 0,
-                     32'd1, 0, 0, 0, 0);
-
-        check_result(4'b1010, 16'd20, 16'd10, 0,
-                     32'd0, 0, 0, 0, 0);
-
-
-        // SLTU - Unsigned
-        $display("\n--- SLTU ---");
-
-        check_result(4'b1011, 16'hFFFF, 16'd1, 0,
-                     32'd0, 0, 0, 0, 0);
-
-        check_result(4'b1011, 16'd1, 16'hFFFF, 0,
-                     32'd1, 0, 0, 0, 0);
-
+        A = 16'd1; B = 16'd65535;
+        check_result(32'd1, 0, 0, 0, 0);
 
         // SLL
-        $display("\n--- SLL ---");
+         $display("          \n    SLL   \n                       ");
+        alu_control = 4'b0100;
+        A = 16'd3; B = 16'd2;
+        check_result(32'd12, 0, 0, 0, 0);
 
-        check_result(4'b0100, 16'h0003, 16'd2, 0,
-                     32'd12, 0, 0, 0, 0);
-
-        check_result(4'b0100, 16'h8000, 16'd1, 0,
-                     32'd0, 0, 0, 0, 0);
-
+        A = 16'd32768; B = 16'd1;
+        check_result(32'd0, 0, 0, 0, 0);
 
         // SRL
-        $display("\n--- SRL ---");
-
-        check_result(4'b1100, 16'h8000, 16'd1, 0,
-                     32'h00004000, 0, 0, 0, 0);
-
+         $display("          \n    SRL   \n                       ");
+        alu_control = 4'b1100;
+        A = 16'd32768; B = 16'd1;
+        check_result(32'd16384, 0, 0, 0, 0);
 
         // SRA
-        $display("\n--- SRA ---");
+         $display("          \n    SRA   \n                       ");
+        alu_control = 4'b1101;
+        A = 16'd65528; B = 16'd2;
+        check_result(32'd4294967294, 0, 0, 0, 0);
 
-        check_result(4'b1101, 16'hFFF8, 16'd2, 0,
-                     32'hFFFFFFFE, 0, 0, 0, 0);
-
-        check_result(4'b1101, 16'h0008, 16'd2, 0,
-                     32'h00000002, 0, 0, 0, 0);
-
+        A = 16'd8; B = 16'd2;
+        check_result(32'd2, 0, 0, 0, 0);
 
         // ROL
-        $display("\n--- ROL ---");
+         $display("          \n    ROL   \n                       ");
+        alu_control = 4'b1110;
+        A = 16'd32769; B = 16'd1;
+        check_result(32'd3, 0, 0, 0, 0);
 
-        check_result(4'b1110, 16'h8001, 16'd1, 0,
-                     32'h00000003, 0, 0, 0, 0);
-
-        check_result(4'b1110, 16'h1234, 16'd0, 0,
-                     32'h00001234, 0, 0, 0, 0);
-
+        A = 16'd4660; B = 16'd0;
+        check_result(32'd4660, 0, 0, 0, 0);
 
         // ROR
-        $display("\n--- ROR ---");
+         $display("          \n    ROR   \n                       ");
+        alu_control = 4'b1111;
+        A = 16'd32769; B = 16'd1;
+         check_result(32'd49152, 0, 0, 0, 0);
 
-        check_result(4'b1111, 16'h8001, 16'd1, 0,
-                     32'h0000C000, 0, 0, 0, 0);
+        A = 16'd4660; B = 16'd0;
+        check_result(32'd4660, 0, 0, 0, 0);
 
-        check_result(4'b1111, 16'h1234, 16'd0, 0,
-                     32'h00001234, 0, 0, 0, 0);
-
-
-        // Final summary
-        $display("\n========== TEST SUMMARY ==========");
-        $display("Total Tests : %0d", passed + failed);
-        $display("Passed      : %0d", passed);
-        $display("Failed      : %0d", failed);
-
-        if (failed == 0)
-            $display("\nALL TESTS PASSED!");
-        else
-            $display("\nSOME TESTS FAILED!");
-
-        $display("==================================\n");
+        // SUMMARY
+        $display("--------------------------------------");
+        $display("          TEST SUMMARY");
+        $display("--------------------------------------");
+        $display("Total Tests : %0d", pass_count + fail_count);
+        $display("Passed      : %0d", pass_count);
+        $display("Failed      : %0d", fail_count);
+        $display("--------------------------------------");
 
         $finish;
-
     end
 
 endmodule
